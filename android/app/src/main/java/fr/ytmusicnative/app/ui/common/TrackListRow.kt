@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -26,6 +28,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import fr.ytmusicnative.app.LocalAppGraph
 import fr.ytmusicnative.app.ui.components.Artwork
 import fr.ytmusicnative.app.ui.nav.AppNavigator
 import uniffi.ytm_mobile.Track
@@ -76,11 +80,29 @@ fun TrackListRow(
             )
             LinkedText(trackSubtitle(track, nav, showAlbum))
         }
+        LikeButton(track)
         Box {
             IconButton(onClick = { menu = true }) {
                 Icon(Icons.Filled.MoreVert, contentDescription = "Plus d'options")
             }
             TrackMenu(track = track, expanded = menu, onDismiss = { menu = false }, nav = nav, extraItems = menuExtra)
         }
+    }
+}
+
+/** Cœur « J'aime » d'un titre (affiché seulement si connecté), à gauche du menu « ⋮ ». */
+@Composable
+fun LikeButton(track: Track) {
+    val graph = LocalAppGraph.current
+    val session by graph.session.collectAsStateWithLifecycle()
+    if (session == null) return
+    val likes by graph.likes.state.collectAsStateWithLifecycle()
+    val liked = likes.isLiked(track.videoId, track.likeStatus)
+    IconButton(onClick = { graph.likes.toggle(track) }) {
+        Icon(
+            if (liked) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
+            if (liked) "Retirer des titres aimés" else "Ajouter aux titres aimés",
+            tint = if (liked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }

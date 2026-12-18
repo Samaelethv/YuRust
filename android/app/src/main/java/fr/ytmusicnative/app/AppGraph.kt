@@ -83,6 +83,9 @@ class AppGraph(val app: Application) {
     /** Commandes de lecture pour les écrans. */
     val player: PlayerController by lazy { PlayerController(app, this) }
 
+    /** « J'aime » des titres (lecteur, menus), chargés depuis le compte. */
+    val likes: fr.ytmusicnative.app.player.LikeStore by lazy { fr.ytmusicnative.app.player.LikeStore(this) }
+
     fun emit(event: PlaybackEvent) {
         _playbackEvents.tryEmit(event)
     }

@@ -9,6 +9,8 @@ import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.Album
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Radio
 import androidx.compose.material.icons.filled.ThumbDown
@@ -59,6 +61,7 @@ fun TrackMenu(
     val graph = LocalAppGraph.current
     val session by graph.session.collectAsStateWithLifecycle()
     var picker by rememberSaveable { mutableStateOf(false) }
+    val likes by graph.likes.state.collectAsStateWithLifecycle()
 
     DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
         Text(
@@ -71,6 +74,19 @@ fun TrackMenu(
         if (extraItems != null) {
             extraItems(onDismiss)
             HorizontalDivider()
+        }
+        val liked = likes.isLiked(track.videoId, track.likeStatus)
+        Entry(
+            when {
+                session == null -> "Ajouter aux titres aimés (connexion requise)"
+                liked -> "Retirer des titres aimés"
+                else -> "Ajouter aux titres aimés"
+            },
+            if (liked) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
+            enabled = session != null,
+        ) {
+            onDismiss()
+            graph.likes.toggle(track)
         }
         Entry("Lire ensuite", Icons.AutoMirrored.Filled.PlaylistPlay) {
             onDismiss()

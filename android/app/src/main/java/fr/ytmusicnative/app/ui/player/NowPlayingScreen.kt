@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.Player
 import fr.ytmusicnative.app.LocalAppGraph
+import fr.ytmusicnative.app.ui.common.LikeButton
 import fr.ytmusicnative.app.ui.common.TrackMenu
 import fr.ytmusicnative.app.ui.components.Artwork
 import fr.ytmusicnative.app.ui.components.EmptyBox
@@ -86,6 +87,7 @@ fun NowPlayingScreen(nav: AppNavigator) {
             )
             val track = state.current
             if (track != null) {
+                LikeButton(track)
                 Box {
                     IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, "Plus d'options") }
                     TrackMenu(track = track, expanded = menu, onDismiss = { menu = false }, nav = nav)

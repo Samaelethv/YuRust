@@ -113,6 +113,7 @@ fun TrackRow(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+        fr.ytmusicnative.app.ui.common.LikeButton(track)
         Box {
             IconButton(onClick = { menu = true }) {
                 Icon(Icons.Filled.MoreVert, contentDescription = "Plus d'options")
