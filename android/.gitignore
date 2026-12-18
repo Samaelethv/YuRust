@@ -1,0 +1,16 @@
+# Gradle / Android Studio
+.gradle/
+build/
+local.properties
+.idea/
+*.iml
+.kotlin/
+captures/
+.externalNativeBuild/
+.cxx/
+# Bibliothèques natives et bindings générés par la tâche cargo (dans build/, rappel)
+app/src/main/jniLibs/
+# Jamais de clé de signature dans le dépôt
+*.jks
+*.keystore
+keystore.properties

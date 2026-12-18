@@ -1,0 +1,13 @@
+[package]
+name = "uniffi-bindgen"
+version = "0.2.2"
+edition = "2021"
+description = "Générateur des bindings uniffi (Kotlin) de ytm-mobile, à la même version qu'uniffi"
+publish = false
+
+[[bin]]
+name = "uniffi-bindgen"
+path = "src/main.rs"
+
+[dependencies]
+uniffi = { version = "0.33", features = ["cli"] }

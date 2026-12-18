@@ -1,0 +1,4 @@
+{"recenttracks":{"track":[
+{"artist":{"mbid":"","#text":"Artiste Un"},"streamable":"0","image":[{"size":"extralarge","#text":"https://lastfm.freetls.fastly.net/i/u/300x300/abc123def456.png"}],"mbid":"","album":{"mbid":"","#text":"Album Un"},"name":"Titre A","@attr":{"nowplaying":"true"},"url":"https://www.last.fm/music/Artiste+Un/_/Titre+A"},
+{"artist":{"mbid":"","#text":"Artiste Deux"},"streamable":"0","image":[{"size":"extralarge","#text":""}],"mbid":"","album":{"mbid":"","#text":""},"name":"Titre B","url":"https://www.last.fm/music/Artiste+Deux/_/Titre+B","date":{"uts":"1700000000","#text":"14 Nov 2023, 22:13"}}
+],"@attr":{"user":"exemple_user","totalPages":"1","page":"1","perPage":"50","total":"48213"}}}

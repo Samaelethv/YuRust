@@ -1,0 +1,29 @@
+{
+ "contents": {
+  "singleColumnMusicWatchNextResultsRenderer": {
+   "tabbedRenderer": {
+    "watchNextTabbedResultsRenderer": {
+     "tabs": [
+      {
+       "tabRenderer": {
+        "endpoint": {
+         "clickTrackingParams": "CBYQpLQFGAUiEwiD2-mmjPqXAxWANmMBHTx2KUrKAQTBi0j3",
+         "browseEndpoint": {
+          "browseId": "MPLYt_testFixture",
+          "browseEndpointContextSupportedConfigs": {
+           "browseEndpointContextMusicConfig": {
+            "pageType": "MUSIC_PAGE_TYPE_TRACK_LYRICS"
+           }
+          }
+         }
+        },
+        "title": "Paroles",
+        "trackingParams": "CBYQpLQFGAUiEwiD2-mmjPqXAxWANmMBHTx2KUo="
+       }
+      }
+     ]
+    }
+   }
+  }
+ }
+}

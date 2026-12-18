@@ -1,0 +1,4 @@
+{"topalbums":{"album":[
+{"name":"Album Un","playcount":"130","mbid":"","url":"https://www.last.fm/music/Artiste+Un/Album+Un","artist":{"name":"Artiste Un","mbid":"","url":"https://www.last.fm/music/Artiste+Un"},"image":[{"size":"small","#text":"https://lastfm.freetls.fastly.net/i/u/34s/abc123def456.png"},{"size":"large","#text":"https://lastfm.freetls.fastly.net/i/u/174s/abc123def456.png"},{"size":"extralarge","#text":"https://lastfm.freetls.fastly.net/i/u/300x300/abc123def456.png"}],"@attr":{"rank":"1"}},
+{"name":"Album Deux","playcount":"65","artist":{"name":"Artiste Deux"},"image":[{"size":"extralarge","#text":""}],"@attr":{"rank":"2"}}
+],"@attr":{"user":"exemple_user","total":"2"}}}

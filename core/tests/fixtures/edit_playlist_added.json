@@ -1,0 +1,11 @@
+{
+ "status": "STATUS_SUCCEEDED",
+ "playlistEditResults": [
+  {
+   "playlistEditVideoAddedResultData": {
+    "setVideoId": "SETVIDEO0001",
+    "videoId": "VIDEO000001"
+   }
+  }
+ ]
+}

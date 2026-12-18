@@ -1,0 +1,30 @@
+{
+ "contents": {
+  "elementRenderer": {
+   "newElement": {
+    "type": {
+     "componentType": {
+      "model": {
+       "timedLyricsModel": {
+        "lyricsData": {
+         "timedLyricsData": [
+          {
+           "lyricLine": "Ligne un"
+          },
+          {
+           "lyricLine": "Ligne deux"
+          },
+          {
+           "lyricLine": "Ligne trois"
+          }
+         ],
+         "sourceMessage": "SourceÂ : Musixmatch"
+        }
+       }
+      }
+     }
+    }
+   }
+  }
+ }
+}

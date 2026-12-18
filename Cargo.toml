@@ -1,0 +1,98 @@
+[package]
+name = "yurust"
+version = "0.9.2"
+edition = "2021"
+description = "Client YouTube Music natif 100 % Rust (egui, sans WebView/Chromium)"
+
+[workspace]
+members = [".", "core", "mobile", "mobile/uniffi-bindgen"]
+# `cargo build` / `cargo test` à la racine couvrent le bureau, le cœur et la bibliothèque
+# Android (compilée pour l'hôte) ; l'outil uniffi-bindgen se lance à la demande.
+default-members = [".", "core", "mobile"]
+
+[dependencies]
+# Cœur partagé avec Android : API, modèle, session, liens Genius.
+ytm-core = { path = "core" }
+
+# --- Interface -------------------------------------------------------------
+eframe = { version = "0.37", default-features = false, features = ["glow", "default_fonts", "clipboard", "links"] }
+egui_extras = { version = "0.37", features = ["image", "http"] }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "ico"] }
+# Sélecteur de fichier natif (photo d'une playlist).
+rfd = "0.15"
+
+# --- Réseau / sérialisation ---------------------------------------------------
+reqwest = { version = "0.13", default-features = false, features = ["blocking", "json", "cookies", "rustls", "http2", "gzip"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+url = "2"
+
+# --- Utilitaires ----------------------------------------------------------------
+anyhow = "1"
+thiserror = "2"
+crossbeam-channel = "0.5"
+parking_lot = "0.13"
+dirs = "7"
+log = "0.4"
+simplelog = "0.12"
+
+# --- Audio ----------------------------------------------------------------------
+symphonia = { version = "0.6", default-features = false, features = ["aac", "isomp4"] }
+rodio = { version = "0.23", default-features = false, features = ["playback"] }
+
+# --- Contrôles système -------------------------------------------------------------
+tray-icon = "0.26"
+global-hotkey = "0.9"
+
+# --- Fenêtre de connexion Google (ouverte une seule fois, module auth) -----------
+wry = "0.57"
+tao = "0.37"
+discord-rich-presence = "1.1.0"
+md-5 = "0.11.0"
+
+[target.'cfg(windows)'.dependencies]
+raw-window-handle = "0.6"
+windows = { version = "0.62", features = [
+    "Win32_Foundation",
+    "Win32_Security_Cryptography",
+    "Win32_System_Com",
+    "Win32_System_Threading",
+    "Win32_System_Memory",
+    "Win32_System_WinRT",
+    "Win32_UI_WindowsAndMessaging",
+    "Win32_Graphics_Dwm",
+    "Win32_System_Time",
+    "Media",
+    "Media_Playback",
+    "Storage_Streams",
+    "Foundation",
+] }
+
+[target.'cfg(windows)'.build-dependencies]
+winresource = "0.1"
+
+[profile.release]
+lto = true
+opt-level = 3
+strip = true
+codegen-units = 1
+
+# uniffi-bindgen lit les métadonnées dans les symboles de libytm_mobile.so : on ne les
+# retire pas (le packaging Android, AGP, retire lui-même les symboles de débogage).
+[profile.release.package.ytm-mobile]
+strip = false
+
+# boa est très lent sans optimisation : les tests (profil dev) exécutent le player
+# YouTube de la fixture (crate ytm-core), on optimise donc le moteur même en debug.
+[profile.dev.package.boa_engine]
+opt-level = 3
+[profile.dev.package.boa_parser]
+opt-level = 3
+[profile.dev.package.boa_ast]
+opt-level = 3
+[profile.dev.package.boa_gc]
+opt-level = 3
+[profile.dev.package.boa_interner]
+opt-level = 3
+[profile.dev.package.boa_string]
+opt-level = 3

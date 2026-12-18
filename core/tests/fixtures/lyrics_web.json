@@ -1,0 +1,40 @@
+{
+ "responseContext": {},
+ "contents": {
+  "sectionListRenderer": {
+   "contents": [
+    {
+     "musicDescriptionShelfRenderer": {
+      "description": {
+       "runs": [
+        {
+         "text": "Première ligne de test\nDeuxième ligne\n\nCouplet suivant\nDernière ligne\n"
+        }
+       ]
+      },
+      "trackingParams": "CAIQ2fQEGAAiEwjxjqSpjPqXAxU_MvEFHZb1HOk=",
+      "maxCollapsedLines": 0,
+      "maxExpandedLines": 0,
+      "onShowCommands": [
+       {
+        "clickTrackingParams": "CAIQ2fQEGAAiEwjxjqSpjPqXAxU_MvEFHZb1HOnKAQTOiC8I",
+        "logLyricEventCommand": {
+         "serializedLyricInfo": "Eg10X2RZWGtvUHNFMG82GAIiCDEyMTA5MzM2"
+        }
+       }
+      ],
+      "footer": {
+       "runs": [
+        {
+         "text": "SourceÂ : Musixmatch"
+        }
+       ]
+      }
+     }
+    }
+   ],
+   "trackingParams": "CAEQui8iEwjxjqSpjPqXAxU_MvEFHZb1HOk="
+  }
+ },
+ "trackingParams": "CAAQhGciEwjxjqSpjPqXAxU_MvEFHZb1HOnKAQTOiC8I"
+}

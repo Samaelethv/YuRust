@@ -1,0 +1,9 @@
+{"meta":{"status":200},"response":{"sections":[
+{"type":"top_hit","hits":[{"type":"song","index":"song","result":{"_type":"song","title":"Get Lucky (Daft Punk Remix)","url":"https://genius.com/Daft-punk-get-lucky-daft-punk-remix-lyrics","artist_names":"Daft Punk (Ft. Nile Rodgers & Pharrell Williams)","primary_artist":{"name":"Daft Punk"}}}]},
+{"type":"song","hits":[
+{"type":"song","index":"song","result":{"_type":"song","title":"Get Lucky","url":"https://genius.com/Daft-punk-get-lucky-lyrics","artist_names":"Daft Punk (Ft. Nile Rodgers & Pharrell Williams)","primary_artist":{"name":"Daft Punk"}}},
+{"type":"song","index":"song","result":{"_type":"song","title":"Get Lucky (Traduction française)","url":"https://genius.com/Genius-traductions-francaises-daft-punk-get-lucky-traduction-francaise-lyrics","artist_names":"Genius Traductions Françaises","primary_artist":{"name":"Genius Traductions Françaises"}}},
+{"type":"song","index":"song","result":{"_type":"song","title":"Lucky","url":"https://genius.com/Britney-spears-lucky-lyrics","artist_names":"Britney Spears","primary_artist":{"name":"Britney Spears"}}}]},
+{"type":"lyric","hits":[{"type":"song","index":"lyric","result":{"_type":"song","title":"Get Lucky","url":"https://genius.com/Autre-artiste-get-lucky-lyrics","artist_names":"Autre Artiste","primary_artist":{"name":"Autre Artiste"}}}]},
+{"type":"artist","hits":[{"type":"artist","index":"artist","result":{"_type":"artist","name":"Daft Punk","url":"https://genius.com/artists/Daft-punk"}}]}
+]}}

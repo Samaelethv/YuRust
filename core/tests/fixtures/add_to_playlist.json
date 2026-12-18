@@ -1,0 +1,268 @@
+{
+ "contents": [
+  {
+   "addToPlaylistRenderer": {
+    "playlists": [
+     {
+      "playlistAddToOptionRenderer": {
+       "addToPlaylistServiceEndpoint": {
+        "likeEndpoint": {
+         "likeParams": "OAM%3D",
+         "status": "LIKE",
+         "target": {
+          "videoId": "VIDEO000001"
+         }
+        }
+       },
+       "additionalIcons": [
+        {
+         "iconType": "KEEP"
+        }
+       ],
+       "playlistId": "LM",
+       "shortBylineText": {
+        "simpleText": "155 titres"
+       },
+       "thumbnailRenderer": {
+        "musicThumbnailRenderer": {
+         "thumbnail": {
+          "thumbnails": [
+           {
+            "url": "https://www.gstatic.com/youtube/media/ytm/images/pbg/liked-songs-delhi-192.png"
+           }
+          ]
+         }
+        }
+       },
+       "title": {
+        "runs": [
+         {
+          "text": "Musique \"J'aime\""
+         }
+        ]
+       }
+      }
+     },
+     {
+      "playlistAddToOptionRenderer": {
+       "addToPlaylistServiceEndpoint": {
+        "playlistEditEndpoint": {
+         "actions": [
+          {
+           "action": "ACTION_ADD_VIDEO",
+           "addedVideoId": "VIDEO000001",
+           "dedupeOption": "DEDUPE_OPTION_CHECK"
+          }
+         ],
+         "playlistId": "PLanon0001"
+        }
+       },
+       "playlistId": "PLanon0001",
+       "removeFromPlaylistServiceEndpoint": {
+        "playlistEditEndpoint": {
+         "actions": [
+          {
+           "action": "ACTION_REMOVE_VIDEO_BY_VIDEO_ID",
+           "removedVideoId": "VIDEO000001"
+          }
+         ],
+         "playlistId": "PLanon0001"
+        }
+       },
+       "shortBylineText": {
+        "runs": [
+         {
+          "text": "1"
+         },
+         {
+          "text": " titre"
+         }
+        ]
+       },
+       "thumbnailRenderer": {
+        "musicThumbnailRenderer": {
+         "thumbnail": {
+          "thumbnails": [
+           {
+            "height": 90,
+            "url": "https://i.ytimg.com/vi/anon1/120.jpg",
+            "width": 120
+           },
+           {
+            "height": 180,
+            "url": "https://i.ytimg.com/vi/anon1/320.jpg",
+            "width": 320
+           },
+           {
+            "height": 360,
+            "url": "https://i.ytimg.com/vi/anon1/480.jpg",
+            "width": 480
+           }
+          ]
+         },
+         "thumbnailCrop": "MUSIC_THUMBNAIL_CROP_UNSPECIFIED",
+         "thumbnailScale": "MUSIC_THUMBNAIL_SCALE_ASPECT_FILL"
+        }
+       },
+       "title": {
+        "runs": [
+         {
+          "text": "Playlist B"
+         }
+        ]
+       }
+      }
+     },
+     {
+      "playlistAddToOptionRenderer": {
+       "addToPlaylistServiceEndpoint": {
+        "playlistEditEndpoint": {
+         "actions": [
+          {
+           "action": "ACTION_ADD_VIDEO",
+           "addedVideoId": "VIDEO000001",
+           "dedupeOption": "DEDUPE_OPTION_CHECK"
+          }
+         ],
+         "playlistId": "PLanon0002"
+        }
+       },
+       "playlistId": "PLanon0002",
+       "removeFromPlaylistServiceEndpoint": {
+        "playlistEditEndpoint": {
+         "actions": [
+          {
+           "action": "ACTION_REMOVE_VIDEO_BY_VIDEO_ID",
+           "removedVideoId": "VIDEO000001"
+          }
+         ],
+         "playlistId": "PLanon0002"
+        }
+       },
+       "shortBylineText": {
+        "runs": [
+         {
+          "text": "452"
+         },
+         {
+          "text": " titres"
+         }
+        ]
+       },
+       "thumbnailRenderer": {
+        "musicThumbnailRenderer": {
+         "thumbnail": {
+          "thumbnails": [
+           {
+            "height": 240,
+            "url": "https://i.ytimg.com/pl_c/PLanon0002/generated_thumbnail.jpg?sqp=CNaqxdcG-oaymwESCPABEPABSFr6q4qpAwQaAggBovOX_wMGCO2tsM0G&rs=AOn4CLDSg2_zFY_vb0TRNlbxa8-ixe4XnQ",
+            "width": 240
+           },
+           {
+            "height": 480,
+            "url": "https://i.ytimg.com/pl_c/PLanon0002/generated_thumbnail.jpg?sqp=CNaqxdcG-oaymwESCOADEOADSFr6q4qpAwQaAggBovOX_wMGCO2tsM0G&rs=AOn4CLCAal-1ikMwV7InvdndeNBea-N_tw",
+            "width": 480
+           },
+           {
+            "height": 720,
+            "url": "https://i.ytimg.com/pl_c/PLanon0002/generated_thumbnail.jpg?sqp=CNaqxdcG-oaymwESCNAFENAFSFr6q4qpAwQaAggBovOX_wMGCO2tsM0G&rs=AOn4CLDnUApPLXkGnFls_mM6L7J1lTpZpQ",
+            "width": 720
+           }
+          ],
+          "vibrantColorPalette": {
+           "iconInactiveColor": 7041945
+          }
+         }
+        }
+       },
+       "title": {
+        "runs": [
+         {
+          "text": "Playlist C"
+         }
+        ]
+       }
+      }
+     },
+     {
+      "playlistAddToOptionRenderer": {
+       "addToPlaylistServiceEndpoint": {
+        "playlistEditEndpoint": {
+         "actions": [
+          {
+           "action": "ACTION_ADD_VIDEO",
+           "addedVideoId": "VIDEO000001",
+           "dedupeOption": "DEDUPE_OPTION_CHECK"
+          }
+         ],
+         "playlistId": "PLanon0003"
+        }
+       },
+       "playlistId": "PLanon0003",
+       "removeFromPlaylistServiceEndpoint": {
+        "playlistEditEndpoint": {
+         "actions": [
+          {
+           "action": "ACTION_REMOVE_VIDEO_BY_VIDEO_ID",
+           "removedVideoId": "VIDEO000001"
+          }
+         ],
+         "playlistId": "PLanon0003"
+        }
+       },
+       "shortBylineText": {
+        "runs": [
+         {
+          "text": "1"
+         },
+         {
+          "text": " titre"
+         }
+        ]
+       },
+       "thumbnailRenderer": {
+        "musicThumbnailRenderer": {
+         "thumbnail": {
+          "thumbnails": [
+           {
+            "height": 90,
+            "url": "https://i.ytimg.com/vi/anon3/120.jpg",
+            "width": 120
+           },
+           {
+            "height": 180,
+            "url": "https://i.ytimg.com/vi/anon3/320.jpg",
+            "width": 320
+           },
+           {
+            "height": 360,
+            "url": "https://i.ytimg.com/vi/anon3/480.jpg",
+            "width": 480
+           }
+          ]
+         },
+         "thumbnailCrop": "MUSIC_THUMBNAIL_CROP_UNSPECIFIED",
+         "thumbnailScale": "MUSIC_THUMBNAIL_SCALE_ASPECT_FILL"
+        }
+       },
+       "title": {
+        "runs": [
+         {
+          "text": "Playlist test"
+         }
+        ]
+       }
+      }
+     }
+    ],
+    "title": {
+     "runs": [
+      {
+       "text": "Enregistrer dans une playlist"
+      }
+     ]
+    }
+   }
+  }
+ ]
+}

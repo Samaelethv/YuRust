@@ -1,0 +1,14 @@
+{
+ "playbackTracking": {
+  "videostatsPlaybackUrl": {
+   "baseUrl": "https://s.youtube.com/api/stats/playback?ei=EI&docid=AAAAAAAAA01&ns=yt&plid=PL&el=detailpage"
+  },
+  "videostatsWatchtimeUrl": {
+   "baseUrl": "https://s.youtube.com/api/stats/watchtime?ei=EI&docid=AAAAAAAAA01&ns=yt&plid=PL&el=detailpage"
+  }
+ },
+ "videoDetails": {
+  "videoId": "AAAAAAAAA01",
+  "lengthSeconds": "201"
+ }
+}

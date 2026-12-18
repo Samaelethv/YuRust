@@ -1,0 +1,4 @@
+{"toptracks":{"track":[
+{"name":"Titre A","playcount":"88","duration":"215","url":"https://www.last.fm/music/Artiste+Un/_/Titre+A","artist":{"name":"Artiste Un","mbid":"","url":"https://www.last.fm/music/Artiste+Un"},"image":[{"size":"extralarge","#text":"https://lastfm.freetls.fastly.net/i/u/300x300/2a96cbd8b46e442fc41c2b86b821562f.png"}],"@attr":{"rank":"1"}},
+{"name":"Titre B","playcount":"44","artist":{"name":"Artiste Deux","mbid":""},"@attr":{"rank":"2"}}
+],"@attr":{"user":"exemple_user","total":"2"}}}

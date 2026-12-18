@@ -1,0 +1,51 @@
+{
+ "contents": {
+  "elementRenderer": {
+   "newElement": {
+    "type": {
+     "componentType": {
+      "model": {
+       "timedLyricsModel": {
+        "lyricsData": {
+         "timedLyricsData": [
+          {
+           "lyricLine": "Ligne un",
+           "cueRange": {
+            "startTimeMilliseconds": "1500",
+            "endTimeMilliseconds": "3500",
+            "metadata": {
+             "id": "1"
+            }
+           }
+          },
+          {
+           "lyricLine": "Ligne deux",
+           "cueRange": {
+            "startTimeMilliseconds": "4000",
+            "endTimeMilliseconds": "6000",
+            "metadata": {
+             "id": "1"
+            }
+           }
+          },
+          {
+           "lyricLine": "Ligne trois",
+           "cueRange": {
+            "startTimeMilliseconds": "9250",
+            "endTimeMilliseconds": "11250",
+            "metadata": {
+             "id": "1"
+            }
+           }
+          }
+         ],
+         "sourceMessage": "SourceÂ : Musixmatch"
+        }
+       }
+      }
+     }
+    }
+   }
+  }
+ }
+}

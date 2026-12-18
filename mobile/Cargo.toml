@@ -1,0 +1,22 @@
+[package]
+name = "ytm-mobile"
+version = "0.2.2"
+edition = "2021"
+description = "Bibliothèque native Android (uniffi) exposant le cœur YouTube Music (ytm-core) à Kotlin"
+publish = false
+
+[lib]
+name = "ytm_mobile"
+# cdylib : libytm_mobile.so chargée par JNA (bindings Kotlin uniffi) ;
+# staticlib : liaison statique éventuelle ; lib : tests Rust sur l'hôte.
+crate-type = ["cdylib", "staticlib", "lib"]
+
+[dependencies]
+ytm-core = { path = "../core" }
+uniffi = "0.33"
+thiserror = "2"
+serde_json = "1"
+anyhow = "1"
+# Même version que ytm-core (fonctionnalités unifiées) : classement des erreurs réseau.
+reqwest = { version = "0.13", default-features = false }
+

@@ -1,0 +1,43 @@
+{
+ "actions": [
+  {
+   "addToToastAction": {
+    "item": {
+     "notificationActionRenderer": {
+      "actionButton": {
+       "buttonRenderer": {
+        "command": {
+         "playlistEditEndpoint": {
+          "actions": [
+           {
+            "action": "ACTION_ADD_VIDEO",
+            "addedVideoId": "VIDEO000001",
+            "dedupeOption": "DEDUPE_OPTION_SKIP"
+           }
+          ],
+          "playlistId": "PLanon0003"
+         }
+        },
+        "text": {
+         "runs": [
+          {
+           "text": "Ajouter quand même"
+          }
+         ]
+        }
+       }
+      },
+      "responseText": {
+       "runs": [
+        {
+         "text": "Ce titre figure déjà dans la playlist"
+        }
+       ]
+      }
+     }
+    }
+   }
+  }
+ ],
+ "status": "STATUS_FAILED"
+}
