@@ -13,6 +13,8 @@
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- Notification média (Android 13+), demandée au démarrage. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Mise à jour depuis l'app : ouverture de l'installeur d'Android sur l'APK téléchargé. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <application
         android:name=".YtmApp"
@@ -25,6 +27,17 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.YtMusic"
         tools:targetApi="36">
+
+        <!-- APK de mise à jour (cache/updates) transmis à l'installeur d'Android. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.updates"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/update_paths" />
+        </provider>
 
         <activity
             android:name=".MainActivity"

@@ -194,6 +194,20 @@ struct PlayerScript {
 struct State {
     visitor_data: Option<String>,
     player: Option<PlayerScript>,
+    /// Flux vérifiés à l'avance (titre suivant), servis une seule fois par [`StreamResolver::resolve`].
+    prepared: std::collections::HashMap<String, (StreamInfo, &'static str)>,
+}
+
+/// Marge avant expiration sous laquelle un flux préparé n'est plus servi.
+const PREPARED_MARGIN_SECS: u64 = 20 * 60;
+
+/// Vrai si un flux préparé peut encore servir à `now` (secondes Unix).
+fn prepared_usable(info: &StreamInfo, now: u64) -> bool {
+    info.expires_at == 0 || info.expires_at > now + PREPARED_MARGIN_SECS
+}
+
+fn unix_now() -> u64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
 }
 
 /// Résolveur de flux, partagé par `api::Client`.
@@ -244,8 +258,42 @@ impl StreamResolver {
         self.resolve_detailed(id).map(|(info, _)| info)
     }
 
+    /// Prépare à l'avance le flux d'un titre (le suivant de la file), pour que son
+    /// démarrage soit immédiat. Sans effet s'il est déjà prêt.
+    pub fn prepare(&self, id: &VideoId) {
+        {
+            let st = self.state.lock();
+            if st.prepared.get(&id.0).is_some_and(|(i, _)| prepared_usable(i, unix_now())) {
+                return;
+            }
+        }
+        match self.resolve_uncached(id) {
+            Ok(found) => {
+                log::info!("stream_info {} : préparé à l'avance ({})", id.0, found.1);
+                let mut st = self.state.lock();
+                // Pas d'accumulation : on ne garde que les quelques derniers préparés.
+                if st.prepared.len() >= 4 {
+                    st.prepared.clear();
+                }
+                st.prepared.insert(id.0.clone(), found);
+            }
+            Err(e) => log::info!("stream_info {} : préparation impossible : {e:#}", id.0),
+        }
+    }
+
     /// Comme [`Self::resolve`], avec le nom du client retenu.
     pub fn resolve_detailed(&self, id: &VideoId) -> Result<(StreamInfo, &'static str)> {
+        let ready = self.state.lock().prepared.remove(&id.0);
+        if let Some((info, name)) = ready {
+            if prepared_usable(&info, unix_now()) {
+                log::info!("stream_info {} : flux préparé utilisé ({name})", id.0);
+                return Ok((info, name));
+            }
+        }
+        self.resolve_uncached(id)
+    }
+
+    fn resolve_uncached(&self, id: &VideoId) -> Result<(StreamInfo, &'static str)> {
         let mut errors = Vec::new();
         let mut unverified: Option<(StreamInfo, &'static str)> = None;
         for c in clients_in_order() {
@@ -763,6 +811,16 @@ mod tests {
             visitor_data: Some("VDsession".into()),
             datasync_id: None,
         }
+    }
+
+    #[test]
+    fn prepared_stream_is_served_only_well_before_expiry() {
+        let info = |expires_at| StreamInfo { url: String::new(), mime: String::new(), bitrate: 0, content_length: 1, expires_at };
+        let now = 1_000_000;
+        assert!(prepared_usable(&info(now + 6 * 3600), now));
+        assert!(!prepared_usable(&info(now + 60), now));
+        assert!(!prepared_usable(&info(now - 1), now));
+        assert!(prepared_usable(&info(0), now)); // expiration inconnue
     }
 
     #[test]

@@ -65,6 +65,9 @@ impl<T> Load<T> {
     }
 }
 
+/// Délai avant de préparer le flux du titre suivant (secondes).
+const PREPARE_DELAY_SECS: u64 = 12;
+
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum Page {
     Home,
@@ -177,6 +180,10 @@ pub(crate) enum Action {
     SetGeniusLink(String),
     ForgetGeniusLink,
     ClearNotice,
+    /// Télécharge puis installe la nouvelle version.
+    InstallUpdate,
+    /// Masque la bannière de mise à jour jusqu'au prochain lancement.
+    DismissUpdate,
     ToggleAccount,
     /// Pas intéressé : masque l'élément (par id) et prévient YouTube si un jeton existe.
     NotInterested { id: String, token: Option<String> },
@@ -191,7 +198,19 @@ pub(crate) enum Action {
 type R<T> = Result<T, String>;
 
 /// Messages renvoyés par les threads (API, lecteur, contrôles) vers l'UI.
+/// État de la bannière de mise à jour.
+enum UpdateBanner {
+    Hidden,
+    Available(crate::update::Release),
+    Downloading { release: crate::update::Release, received: Arc<std::sync::atomic::AtomicU64> },
+    Failed(crate::update::Release, String),
+}
+
 enum Msg {
+    /// Nouvelle version publiée (vérifiée au lancement).
+    UpdateFound(crate::update::Release),
+    /// Installateur téléchargé (ou erreur).
+    UpdateDownloaded(Result<std::path::PathBuf, String>),
     Player(PlayerEvent),
     Control(ControlEvent),
     Home(R<Vec<Shelf>>),
@@ -277,6 +296,7 @@ pub struct App {
     lyrics: lyrics::LyricsView,
     window_visible: bool,
     notice: Option<(String, Instant)>,
+    update: UpdateBanner,
     radio_pending: bool,
     logged_in: bool,
     account_busy: bool,
@@ -346,6 +366,7 @@ impl App {
             lyrics: lyrics::LyricsView::new(),
             window_visible: true,
             notice: None,
+            update: UpdateBanner::Hidden,
             radio_pending: false,
             logged_in: ctx.logged_in,
             account_busy: false,
@@ -372,7 +393,76 @@ impl App {
             _ => {}
         }
         app.check_network();
+        app.check_update();
         app
+    }
+
+    /// Cherche une nouvelle version en arrière-plan (bannière si elle existe).
+    fn check_update(&self) {
+        let tx = self.tx.clone();
+        let ctx = self.egui_ctx.clone();
+        let _ = std::thread::Builder::new().name("update-check".into()).spawn(move || {
+            match crate::update::check() {
+                Ok(Some(r)) => {
+                    log::info!("mise à jour : version {} disponible", r.version);
+                    let _ = tx.send(Msg::UpdateFound(r));
+                    ctx.request_repaint();
+                }
+                Ok(None) => {}
+                Err(e) => log::info!("mise à jour : vérification impossible : {e:#}"),
+            }
+        });
+    }
+
+    fn install_update(&mut self) {
+        let release = match &self.update {
+            UpdateBanner::Available(r) | UpdateBanner::Failed(r, _) => r.clone(),
+            _ => return,
+        };
+        let received = Arc::new(std::sync::atomic::AtomicU64::new(0));
+        self.update = UpdateBanner::Downloading { release: release.clone(), received: Arc::clone(&received) };
+        let tx = self.tx.clone();
+        let ctx = self.egui_ctx.clone();
+        let _ = std::thread::Builder::new().name("update-download".into()).spawn(move || {
+            let r = crate::update::download(&release, &received).map_err(|e| format!("{e:#}"));
+            let _ = tx.send(Msg::UpdateDownloaded(r));
+            ctx.request_repaint();
+        });
+    }
+
+    /// Bannière de mise à jour en haut de la page.
+    fn update_banner(update: &UpdateBanner, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
+        let (text, button) = match update {
+            UpdateBanner::Hidden => return,
+            UpdateBanner::Available(r) => (format!("YuRust {} est disponible.", r.version), Some("Installer la mise à jour")),
+            UpdateBanner::Downloading { release, received } => {
+                let got = received.load(std::sync::atomic::Ordering::Relaxed);
+                ui.ctx().request_repaint_after(Duration::from_millis(200));
+                let pct = if release.size > 0 { (got * 100 / release.size).min(100) } else { 0 };
+                (format!("Téléchargement de YuRust {}… {pct} %", release.version), None)
+            }
+            UpdateBanner::Failed(r, e) => (format!("La mise à jour vers {} a échoué : {e}", r.version), Some("Réessayer")),
+        };
+        egui::Frame::new()
+            .fill(widgets::ACCENT.gamma_multiply(0.22))
+            .stroke(egui::Stroke::new(1.0, widgets::ACCENT.gamma_multiply(0.6)))
+            .corner_radius(8.0)
+            .inner_margin(egui::Margin::symmetric(12, 8))
+            .show(ui, |ui| {
+                ui.horizontal(|ui| {
+                    ui.label(RichText::new(text).strong());
+                    if let Some(b) = button {
+                        let btn = egui::Button::new(RichText::new(b).color(Color32::WHITE).strong()).fill(widgets::ACCENT);
+                        if ui.add(btn).clicked() {
+                            actions.push(Action::InstallUpdate);
+                        }
+                        if ui.small_button("Plus tard").clicked() {
+                            actions.push(Action::DismissUpdate);
+                        }
+                    }
+                });
+            });
+        ui.add_space(8.0);
     }
 
     // ------------------------------------------------------------ threads
@@ -710,6 +800,28 @@ impl App {
                         self.stats_view.report = Some(report);
                     }
                 }
+                Msg::UpdateFound(r) => {
+                    if matches!(self.update, UpdateBanner::Hidden) {
+                        self.update = UpdateBanner::Available(r);
+                    }
+                }
+                Msg::UpdateDownloaded(res) => {
+                    let release = match &self.update {
+                        UpdateBanner::Downloading { release, .. } => release.clone(),
+                        _ => continue,
+                    };
+                    match res.and_then(|path| crate::update::launch_installer(&path).map_err(|e| format!("{e:#}"))) {
+                        Ok(()) => {
+                            log::info!("mise à jour : installateur de {} lancé, fermeture", release.version);
+                            // L'installateur remplace l'exe puis relance l'app.
+                            std::process::exit(0);
+                        }
+                        Err(e) => {
+                            log::warn!("mise à jour : {e}");
+                            self.update = UpdateBanner::Failed(release, e);
+                        }
+                    }
+                }
                 Msg::StatsSynced(added) => {
                     self.stats_view.sync = match added {
                         Some(n) => stats::SyncStatus::Done(n),
@@ -913,6 +1025,7 @@ impl App {
             PlayerEvent::TrackChanged(t) => {
                 let playing = self.player.state().playing;
                 crate::controls::update_now_playing(&t, playing);
+                self.prepare_next_stream(&t);
             }
             PlayerEvent::StateChanged => {
                 let st = self.player.state();
@@ -922,6 +1035,30 @@ impl App {
                 }
             }
         }
+    }
+
+    /// Prépare en arrière-plan le flux du titre suivant, une fois le titre courant lancé :
+    /// au changement de titre, la lecture démarre sans attendre YouTube.
+    fn prepare_next_stream(&self, current: &Track) {
+        if !self.online {
+            return;
+        }
+        let api = Arc::clone(&self.api);
+        let player = Arc::clone(&self.player);
+        let current = current.video_id.clone();
+        let _ = std::thread::Builder::new().name("stream-prepare".into()).spawn(move || {
+            // Laisse d'abord le titre courant obtenir son propre flux.
+            std::thread::sleep(std::time::Duration::from_secs(PREPARE_DELAY_SECS));
+            let st = player.state();
+            if st.current.as_ref().map(|t| &t.video_id) != Some(&current) {
+                return; // déjà passé à un autre titre
+            }
+            let Some(next) = st.index.and_then(|i| st.queue.get(i + 1)) else { return };
+            if crate::offline::is_downloaded(&next.video_id) {
+                return;
+            }
+            api.prepare_stream(&next.video_id);
+        });
     }
 
     fn on_radio(&mut self, kind: RadioKind, r: R<Vec<Track>>) {
@@ -1177,6 +1314,8 @@ impl App {
                     }
                 }
                 Action::ClearNotice => self.notice = None,
+                Action::InstallUpdate => self.install_update(),
+                Action::DismissUpdate => self.update = UpdateBanner::Hidden,
                 Action::ToggleAccount => self.toggle_account(),
                 Action::NotInterested { id, token } => self.not_interested(id, token),
                 Action::ResetHidden => {
@@ -1442,6 +1581,7 @@ impl App {
                 lyrics::lyrics_panel(ui, &mut env, &mut actions, &mut self.lyrics, &st);
                 return;
             }
+            Self::update_banner(&self.update, ui, &mut actions);
             if let Some((msg, _)) = &self.notice {
                 egui::Frame::new()
                     .fill(Color32::from_rgb(60, 30, 30))

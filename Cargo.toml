@@ -1,6 +1,6 @@
 [package]
 name = "yurust"
-version = "0.9.3"
+version = "0.9.4"
 edition = "2021"
 description = "Client YouTube Music natif 100 % Rust (egui, sans WebView/Chromium)"
 

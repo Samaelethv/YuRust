@@ -595,6 +595,17 @@ impl Client {
     /// `MPLYt…` → `browse` en client `ANDROID_MUSIC`), synchronisées LRCLIB (`get` puis
     /// `search`), simples YouTube Music, simples LRCLIB, puis Genius en dernier recours.
     pub fn lyrics(&self, track: &Track) -> anyhow::Result<Option<Lyrics>> {
+        self.lyrics_impl(track, false)
+    }
+
+    /// Comme [`Self::lyrics`], mais une source en échec (réseau, HTTP 429…) sans paroles
+    /// trouvées ailleurs est une **erreur** et non `Ok(None)` : pour les tâches de fond,
+    /// qui doivent alors s'interrompre au lieu de conclure « pas de paroles ».
+    pub fn lyrics_strict(&self, track: &Track) -> anyhow::Result<Option<Lyrics>> {
+        self.lyrics_impl(track, true)
+    }
+
+    fn lyrics_impl(&self, track: &Track, strict: bool) -> anyhow::Result<Option<Lyrics>> {
         if track.video_id.0.is_empty() {
             return Err(anyhow!("identifiant de vidéo vide"));
         }
@@ -616,6 +627,9 @@ impl Client {
             None if failures > 0 => {
                 // Pas de mise en cache : un « Réessayer » doit refaire les requêtes.
                 log::info!("paroles introuvables pour {} mais {failures} source(s) en échec : résultat non mémorisé", track.video_id.0);
+                if strict {
+                    bail!("{failures} source(s) de paroles indisponible(s)");
+                }
                 return Ok(None);
             }
             None => {}
@@ -858,6 +872,13 @@ impl Client {
             return Err(anyhow!("identifiant de vidéo vide"));
         }
         self.streams.resolve(id)
+    }
+
+    /// Prépare le flux d'un titre à venir (bloquant ; à appeler hors du thread de l'UI).
+    pub fn prepare_stream(&self, id: &VideoId) {
+        if !id.0.is_empty() {
+            self.streams.prepare(id);
+        }
     }
 }
 

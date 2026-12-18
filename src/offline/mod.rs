@@ -53,9 +53,16 @@ pub fn init(data_dir: &Path, resolver: StreamResolver, lyrics: LyricsFetcher) ->
     Ok(())
 }
 
+/// Pause entre deux recherches de paroles en tâche de fond.
+const LYRICS_SPACING: std::time::Duration = std::time::Duration::from_millis(2500);
+/// Pause après une source en échec (souvent HTTP 429 : trop de requêtes).
+const LYRICS_PAUSE_ON_ERROR: std::time::Duration = std::time::Duration::from_secs(600);
+/// Un titre sans paroles n'est revérifié qu'après ce délai.
+const NO_LYRICS_RECHECK: std::time::Duration = std::time::Duration::from_secs(30 * 24 * 3600);
+
 /// Thread qui enregistre les paroles de chaque titre téléchargé qui n'en a pas encore
 /// (nouveaux téléchargements et titres téléchargés avant cette fonctionnalité). Un titre
-/// sans paroles trouvées n'est pas redemandé avant le prochain lancement ; une erreur
+/// sans paroles trouvées n'est revérifié qu'après 30 jours (fichier `.nolyrics`) ; une erreur
 /// (réseau coupé…) est retentée plus tard.
 fn spawn_lyrics_worker(store: Arc<Store>, fetch: LyricsFetcher) {
     let spawned = std::thread::Builder::new().name("offline-lyrics".into()).spawn(move || {
@@ -72,7 +79,11 @@ fn spawn_lyrics_worker(store: Arc<Store>, fetch: LyricsFetcher) {
             seen_generation = generation;
             retry_at = None;
             let missing = lyrics_to_fetch(&store, &done);
-            for track in missing {
+            for (n, track) in missing.into_iter().enumerate() {
+                // Requêtes espacées : Genius et LRCLIB bloquent (HTTP 429) les rafales.
+                if n > 0 {
+                    std::thread::sleep(LYRICS_SPACING);
+                }
                 match fetch(&track) {
                     Ok(Some(l)) => {
                         if let Err(e) = store.save_lyrics(&track.video_id, &l) {
@@ -81,11 +92,12 @@ fn spawn_lyrics_worker(store: Arc<Store>, fetch: LyricsFetcher) {
                         done.insert(track.video_id.0.clone());
                     }
                     Ok(None) => {
+                        store.mark_no_lyrics(&track.video_id);
                         done.insert(track.video_id.0.clone());
                     }
                     Err(e) => {
-                        log::info!("hors ligne : paroles de {} reportées : {e:#}", track.video_id.0);
-                        retry_at = Some(std::time::Instant::now() + std::time::Duration::from_secs(120));
+                        log::info!("hors ligne : paroles de {} reportées (pause de 10 min) : {e:#}", track.video_id.0);
+                        retry_at = Some(std::time::Instant::now() + LYRICS_PAUSE_ON_ERROR);
                         break;
                     }
                 }
@@ -103,7 +115,11 @@ fn lyrics_to_fetch(store: &Store, done: &std::collections::HashSet<String>) -> V
         .list()
         .into_iter()
         .map(|d| d.track)
-        .filter(|t| !done.contains(&t.video_id.0) && !store.has_lyrics(&t.video_id))
+        .filter(|t| {
+            !done.contains(&t.video_id.0)
+                && !store.has_lyrics(&t.video_id)
+                && !store.no_lyrics_recently(&t.video_id, NO_LYRICS_RECHECK)
+        })
         .collect()
 }
 

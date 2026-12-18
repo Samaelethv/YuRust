@@ -15,6 +15,7 @@ mod offline;
 mod player;
 mod settings;
 mod ui;
+mod update;
 
 // Cœur partagé avec l'application Android (crate `ytm-core`) : importé à la racine pour
 // que les chemins `crate::api`, `crate::model` et `crate::genius_links` restent valables.
@@ -116,7 +117,7 @@ fn main() -> anyhow::Result<()> {
     if let Err(e) = offline::init(
         &data_dir(),
         Arc::new(move |id: &VideoId| offline_api.stream_info(id)),
-        Arc::new(move |t: &model::Track| lyrics_api.lyrics(t)),
+        Arc::new(move |t: &model::Track| lyrics_api.lyrics_strict(t)),
     ) {
         log::warn!("moteur hors ligne indisponible : {e:#}");
     }

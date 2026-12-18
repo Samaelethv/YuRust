@@ -129,6 +129,31 @@ impl Store {
         is_safe_id(id).then(|| self.dir.join(format!("{}.lyrics.json", id.0)))
     }
 
+    fn no_lyrics_file(&self, id: &VideoId) -> Option<PathBuf> {
+        is_safe_id(id).then(|| self.dir.join(format!("{}.nolyrics", id.0)))
+    }
+
+    /// Note qu'aucune source n'a de paroles pour ce titre (évite de redemander à chaque lancement).
+    pub fn mark_no_lyrics(&self, id: &VideoId) {
+        if !self.is_downloaded(id) {
+            return;
+        }
+        if let Some(p) = self.no_lyrics_file(id) {
+            if let Err(e) = fs::write(&p, b"") {
+                log::warn!("hors ligne : marque « sans paroles » impossible : {e}");
+            }
+        }
+    }
+
+    /// `true` si le titre a été trouvé sans paroles il y a moins de `max_age`.
+    pub fn no_lyrics_recently(&self, id: &VideoId, max_age: std::time::Duration) -> bool {
+        self.no_lyrics_file(id)
+            .and_then(|p| fs::metadata(p).ok())
+            .and_then(|m| m.modified().ok())
+            .and_then(|t| t.elapsed().ok())
+            .is_some_and(|age| age < max_age)
+    }
+
     /// `true` si des paroles sont enregistrées pour ce titre.
     pub fn has_lyrics(&self, id: &VideoId) -> bool {
         self.lyrics_file(id).is_some_and(|p| p.is_file())
@@ -229,7 +254,10 @@ impl Store {
             }
             existed
         };
-        for p in [self.audio_path(id), self.cover_file(id), self.part_path(id), self.lyrics_file(id)].into_iter().flatten() {
+        for p in [self.audio_path(id), self.cover_file(id), self.part_path(id), self.lyrics_file(id), self.no_lyrics_file(id)]
+            .into_iter()
+            .flatten()
+        {
             if let Err(e) = fs::remove_file(&p) {
                 if e.kind() != std::io::ErrorKind::NotFound {
                     log::warn!("hors ligne : suppression de {} impossible : {e}", p.display());
@@ -310,6 +338,26 @@ mod tests {
 
         assert!(store.remove(&a));
         assert!(!dir.join("lyr.lyrics.json").exists() && store.load_lyrics(&a).is_none());
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn no_lyrics_mark_is_remembered_then_removed_with_track() {
+        let dir = test_dir("nolyrics");
+        let store = Store::open(&dir).unwrap();
+        let a = VideoId("nol".into());
+        let month = std::time::Duration::from_secs(30 * 24 * 3600);
+        // Titre non téléchargé : pas de marque.
+        store.mark_no_lyrics(&a);
+        assert!(!store.no_lyrics_recently(&a, month));
+
+        add(&store, "nol", &[1; 10], None);
+        store.mark_no_lyrics(&a);
+        assert!(store.no_lyrics_recently(&a, month));
+        assert!(!store.no_lyrics_recently(&a, std::time::Duration::ZERO));
+
+        assert!(store.remove(&a));
+        assert!(!dir.join("nol.nolyrics").exists());
         let _ = fs::remove_dir_all(dir);
     }
 

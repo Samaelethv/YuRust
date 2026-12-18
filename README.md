@@ -13,7 +13,8 @@ Dans les [Releases](../../releases) :
 * **Android** : `yurust.apk`. Ouvre-le sur le téléphone en autorisant l'installation
   d'applications de source inconnue (Android 8 ou plus).
 
-Une mise à jour s'installe par-dessus l'ancienne version et garde ta connexion.
+Ensuite, YuRust se met à jour tout seul : au lancement, une bannière annonce la nouvelle
+version, et un clic la télécharge puis l'installe. La connexion est gardée.
 
 ## Fonctions
 

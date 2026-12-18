@@ -99,6 +99,7 @@ fun AppScaffold() {
         // Fond transparent : sans couleur de contenu explicite, Compose retombe sur du noir.
         contentColor = MaterialTheme.colorScheme.onBackground,
         snackbarHost = { SnackbarHost(snackbar) },
+        topBar = { if (!fullScreen) fr.ytmusicnative.app.update.UpdateBanner() },
         contentWindowInsets = if (fullScreen) WindowInsets(0) else androidx.compose.material3.ScaffoldDefaults.contentWindowInsets,
         bottomBar = {
             if (!fullScreen) {
