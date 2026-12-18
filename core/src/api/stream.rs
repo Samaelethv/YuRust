@@ -196,6 +196,9 @@ struct State {
     player: Option<PlayerScript>,
     /// Flux vérifiés à l'avance (titre suivant), servis une seule fois par [`StreamResolver::resolve`].
     prepared: std::collections::HashMap<String, (StreamInfo, &'static str)>,
+    /// Titres démarrés par [`StreamResolver::resolve_fast`] avec le client sans JavaScript :
+    /// taille du fichier, que doit avoir le flux de secours préparé par [`StreamResolver::upgrade`].
+    served: std::collections::HashMap<String, u64>,
 }
 
 /// Marge avant expiration sous laquelle un flux préparé n'est plus servi.
@@ -272,7 +275,7 @@ impl StreamResolver {
                 log::info!("stream_info {} : préparé à l'avance ({})", id.0, found.1);
                 let mut st = self.state.lock();
                 // Pas d'accumulation : on ne garde que les quelques derniers préparés.
-                if st.prepared.len() >= 4 {
+                if st.prepared.len() >= 8 {
                     st.prepared.clear();
                 }
                 st.prepared.insert(id.0.clone(), found);
@@ -293,10 +296,106 @@ impl StreamResolver {
         self.resolve_uncached(id)
     }
 
+    /// Démarrage rapide (lecteur du bureau) : le flux du client sans JavaScript est servi
+    /// tout de suite, même s'il est limité (YouTube le coupe parfois au-delà de ~1 à 2 Mo,
+    /// dès le départ ou au bout de quelques secondes). Le flux du client TV — même fichier,
+    /// octets identiques — est préparé en arrière-plan par [`Self::upgrade`] ; au premier
+    /// 403, le lecteur redemande un flux et reçoit celui-ci, sans coupure audible.
+    pub fn resolve_fast(&self, id: &VideoId) -> Result<StreamInfo> {
+        let ready = {
+            let mut st = self.state.lock();
+            if st.served.contains_key(&id.0) {
+                // Flux de secours du titre en cours : gardé pour les sauts dans le titre.
+                st.prepared.get(&id.0).cloned()
+            } else {
+                st.prepared.remove(&id.0)
+            }
+        };
+        if let Some((info, name)) = ready {
+            if prepared_usable(&info, unix_now()) {
+                log::info!("stream_info {} : flux préparé utilisé ({name})", id.0);
+                return Ok(info);
+            }
+        }
+        if let Some(c) = clients_in_order().into_iter().find(|c| !c.needs_js) {
+            match self.try_client(c, id) {
+                Ok(info) if info.content_length > 0 => {
+                    match verify_once(&self.http, &info) {
+                        Ok(()) => log::info!("stream_info {} : client {} (vérifié)", id.0, c.name),
+                        Err(VerifyError::Forbidden(msg)) => log::info!(
+                            "stream_info {} : client {} limité ({msg}) : démarrage immédiat, bascule prévue",
+                            id.0,
+                            c.name
+                        ),
+                        Err(VerifyError::Other(e)) => log::info!("stream_info {} : vérification {} : {e:#}", id.0, c.name),
+                    }
+                    let mut st = self.state.lock();
+                    if st.served.len() >= 200 {
+                        st.served.clear();
+                    }
+                    st.served.insert(id.0.clone(), info.content_length);
+                    return Ok(info);
+                }
+                Ok(_) => log::warn!("stream_info {} via {} : taille inconnue", id.0, c.name),
+                Err(e) => log::warn!("stream_info {} via {} : {e:#}", id.0, c.name),
+            }
+        }
+        self.resolve_clients(id, true).map(|(i, _)| i)
+    }
+
+    /// Prépare le flux de secours (client TV) d'un titre démarré par [`Self::resolve_fast`]
+    /// (bloquant ; sans effet si le titre n'a pas démarré ainsi).
+    pub fn upgrade(&self, id: &VideoId) {
+        // Le lecteur peut ne pas avoir encore obtenu son flux de démarrage : on l'attend
+        // (au plus ~10 s).
+        let mut expected = None;
+        for _ in 0..40 {
+            {
+                let st = self.state.lock();
+                if st.prepared.contains_key(&id.0) {
+                    return;
+                }
+                expected = st.served.get(&id.0).copied();
+            }
+            if expected.is_some() {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(250));
+        }
+        let Some(expected) = expected else { return };
+        match self.resolve_clients(id, true) {
+            Ok((info, name)) => {
+                if info.content_length != expected {
+                    log::warn!(
+                        "stream_info {} : flux de secours de taille différente ({} ≠ {expected}), bascule impossible",
+                        id.0,
+                        info.content_length
+                    );
+                    return;
+                }
+                log::info!("stream_info {} : flux de secours prêt ({name})", id.0);
+                self.state.lock().prepared.insert(id.0.clone(), (info, name));
+            }
+            Err(e) => log::warn!("stream_info {} : flux de secours indisponible : {e:#}", id.0),
+        }
+    }
+
     fn resolve_uncached(&self, id: &VideoId) -> Result<(StreamInfo, &'static str)> {
+        self.resolve_clients(id, false)
+    }
+
+    /// Essaie les clients dans l'ordre ; `skip_direct` : sans les clients sans JavaScript
+    /// (déjà essayés et limités).
+    fn resolve_clients(&self, id: &VideoId, skip_direct: bool) -> Result<(StreamInfo, &'static str)> {
         let mut errors = Vec::new();
         let mut unverified: Option<(StreamInfo, &'static str)> = None;
+        let skip_first_direct = skip_direct;
+        let mut skipped = false;
         for c in clients_in_order() {
+            if skip_first_direct && !skipped && !c.needs_js {
+                skipped = true;
+                continue;
+            }
             match self.try_client(c, id) {
                 Ok(info) => match verify_stream(&self.http, &info, if c.needs_js { JS_CLIENT_URL_WAIT } else { Duration::ZERO }) {
                     Ok(()) => {
@@ -810,6 +909,49 @@ mod tests {
             cookies: vec![("SAPISID".into(), "fake".into()), ("SID".into(), "fakesid".into())],
             visitor_data: Some("VDsession".into()),
             datasync_id: None,
+        }
+    }
+
+    /// Réseau : démarrage rapide sur un titre au flux limité, puis flux complet préparé ;
+    /// les octets des deux URLs doivent être identiques pour que la bascule soit sans couture.
+    /// `cargo test -p ytm-core network_fast_start_then_upgrade -- --ignored --nocapture`
+    #[test]
+    #[ignore = "réseau : appelle YouTube"]
+    fn network_fast_start_then_upgrade() {
+        let ids = std::env::var("DIAG_IDS").unwrap_or_else(|_| "fSd2-yg0JFA,5kf53YGy-aE".into());
+        let http = reqwest::blocking::Client::new();
+        let get = |url: &str, a: u64, b: u64| -> (u16, Vec<u8>) {
+            let r = http.get(url).header("Range", format!("bytes={a}-{b}")).send().unwrap();
+            let st = r.status().as_u16();
+            (st, r.bytes().map(|b| b.to_vec()).unwrap_or_default())
+        };
+        for id in ids.split(',') {
+            let r = StreamResolver::new(reqwest::blocking::Client::new(), None);
+            let vid = VideoId(id.into());
+            let t = Instant::now();
+            let fast = r.resolve_fast(&vid).unwrap();
+            let limited = r.state.lock().served.contains_key(id);
+            eprintln!("{id} : démarrage en {:?} (servi rapide : {limited}), {} octets", t.elapsed(), fast.content_length);
+            let t = Instant::now();
+            r.upgrade(&vid);
+            let full = r.resolve_fast(&vid).unwrap();
+            eprintln!("{id} : flux de secours en {:?}, URL différente (TV) : {}", t.elapsed(), full.url != fast.url);
+            for (a, b) in [(0u64, 4095u64), (1_500_000, 1_504_095)] {
+                let (s1, d1) = get(&fast.url, a, b);
+                let (s2, d2) = get(&full.url, a, b);
+                eprintln!("  plage {a}-{b} : rapide {s1}, secours {s2}, octets identiques : {}", d1 == d2 && !d1.is_empty());
+            }
+            let (s, _) = get(&full.url, 3_000_000, 3_001_023);
+            eprintln!("  secours au-delà de la limite (3 Mo) : HTTP {s}");
+            // Cas réel de bascule : flux rapide (VISIONOS) puis flux du client TV.
+            let tv = r.resolve_with(client_by_name("TV_SAMSUNG").unwrap(), &vid).unwrap();
+            let _ = verify_stream(&http, &tv, JS_CLIENT_URL_WAIT);
+            eprintln!("  TV : {} octets (rapide : {}), mime identique : {}", tv.content_length, fast.content_length, tv.mime == fast.mime);
+            for (a, b) in [(0u64, 4095u64), (1_500_000, 1_504_095), (2_000_000, 2_004_095)] {
+                let (s1, d1) = get(&fast.url, a, b);
+                let (s2, d2) = get(&tv.url, a, b);
+                eprintln!("  plage {a}-{b} : rapide {s1}, TV {s2}, octets identiques : {}", d1 == d2 && !d1.is_empty());
+            }
         }
     }
 

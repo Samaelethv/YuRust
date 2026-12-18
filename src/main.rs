@@ -121,8 +121,9 @@ fn main() -> anyhow::Result<()> {
     ) {
         log::warn!("moteur hors ligne indisponible : {e:#}");
     }
+    // Démarrage rapide : flux sans JavaScript servi tout de suite, flux de secours préparé ensuite.
     let player = Arc::new(player::Player::new(Arc::new(move |id: &VideoId| {
-        resolver_api.stream_info(id)
+        resolver_api.stream_info_fast(id)
     }))?);
 
     // Le tray doit vivre aussi longtemps que la fenêtre.

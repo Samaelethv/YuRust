@@ -1025,6 +1025,7 @@ impl App {
             PlayerEvent::TrackChanged(t) => {
                 let playing = self.player.state().playing;
                 crate::controls::update_now_playing(&t, playing);
+                self.upgrade_current_stream(&t);
                 self.prepare_next_stream(&t);
             }
             PlayerEvent::StateChanged => {
@@ -1035,6 +1036,17 @@ impl App {
                 }
             }
         }
+    }
+
+    /// Prépare tout de suite le flux de secours du titre courant : si YouTube coupe le flux
+    /// rapide (souvent au-delà de 1 à 2 Mo), le lecteur bascule dessus sans coupure.
+    fn upgrade_current_stream(&self, current: &Track) {
+        if !self.online || crate::offline::is_downloaded(&current.video_id) {
+            return;
+        }
+        let api = Arc::clone(&self.api);
+        let id = current.video_id.clone();
+        let _ = std::thread::Builder::new().name("stream-upgrade".into()).spawn(move || api.upgrade_stream(&id));
     }
 
     /// Prépare en arrière-plan le flux du titre suivant, une fois le titre courant lancé :

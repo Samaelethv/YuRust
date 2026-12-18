@@ -874,6 +874,22 @@ impl Client {
         self.streams.resolve(id)
     }
 
+    /// Démarrage rapide pour le lecteur du bureau (voir `StreamResolver::resolve_fast`) :
+    /// flux rapide servi tout de suite, flux de secours préparé par [`Self::upgrade_stream`].
+    pub fn stream_info_fast(&self, id: &VideoId) -> anyhow::Result<StreamInfo> {
+        if id.0.is_empty() {
+            return Err(anyhow!("identifiant de vidéo vide"));
+        }
+        self.streams.resolve_fast(id)
+    }
+
+    /// Prépare le flux de secours du titre démarré par [`Self::stream_info_fast`] (bloquant).
+    pub fn upgrade_stream(&self, id: &VideoId) {
+        if !id.0.is_empty() {
+            self.streams.upgrade(id);
+        }
+    }
+
     /// Prépare le flux d'un titre à venir (bloquant ; à appeler hors du thread de l'UI).
     pub fn prepare_stream(&self, id: &VideoId) {
         if !id.0.is_empty() {
