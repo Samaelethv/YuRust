@@ -199,6 +199,8 @@ struct State {
     /// Titres démarrés par [`StreamResolver::resolve_fast`] avec le client sans JavaScript :
     /// taille du fichier, que doit avoir le flux de secours préparé par [`StreamResolver::upgrade`].
     served: std::collections::HashMap<String, u64>,
+    /// Titres dont le flux de secours est en cours de préparation par [`StreamResolver::upgrade`].
+    upgrading: std::collections::HashSet<String>,
 }
 
 /// Marge avant expiration sous laquelle un flux préparé n'est plus servi.
@@ -317,6 +319,29 @@ impl StreamResolver {
                 return Ok(info);
             }
         }
+        if self.state.lock().served.contains_key(&id.0) {
+            // Re-résolution d'un titre déjà démarré (403 après un saut ou en cours de
+            // lecture) : redonner le flux rapide échouerait de nouveau. On attend le flux de
+            // secours en préparation, sinon on le résout directement.
+            for _ in 0..60 {
+                let (ready, busy) = {
+                    let st = self.state.lock();
+                    (st.prepared.get(&id.0).cloned(), st.upgrading.contains(&id.0))
+                };
+                if let Some((info, name)) = ready {
+                    if prepared_usable(&info, unix_now()) {
+                        log::info!("stream_info {} : bascule vers le flux de secours ({name})", id.0);
+                        return Ok(info);
+                    }
+                }
+                if !busy {
+                    break;
+                }
+                std::thread::sleep(Duration::from_millis(250));
+            }
+            log::info!("stream_info {} : flux de secours résolu à la demande", id.0);
+            return self.resolve_clients(id, true).map(|(i, _)| i);
+        }
         if let Some(c) = clients_in_order().into_iter().find(|c| !c.needs_js) {
             match self.try_client(c, id) {
                 Ok(info) if info.content_length > 0 => {
@@ -363,7 +388,12 @@ impl StreamResolver {
             std::thread::sleep(Duration::from_millis(250));
         }
         let Some(expected) = expected else { return };
-        match self.resolve_clients(id, true) {
+        if !self.state.lock().upgrading.insert(id.0.clone()) {
+            return; // déjà en cours
+        }
+        let result = self.resolve_clients(id, true);
+        self.state.lock().upgrading.remove(&id.0);
+        match result {
             Ok((info, name)) => {
                 if info.content_length != expected {
                     log::warn!(
@@ -952,6 +982,30 @@ mod tests {
                 let (s2, d2) = get(&tv.url, a, b);
                 eprintln!("  plage {a}-{b} : rapide {s1}, TV {s2}, octets identiques : {}", d1 == d2 && !d1.is_empty());
             }
+        }
+    }
+
+    /// Réseau : saut loin dans un titre juste après son démarrage rapide ; la
+    /// re-résolution doit donner un flux lisible au-delà de la limite, jamais le flux bridé.
+    /// `cargo test -p ytm-core network_seek_right_after_fast_start -- --ignored --nocapture`
+    #[test]
+    #[ignore = "réseau : appelle YouTube"]
+    fn network_seek_right_after_fast_start() {
+        let ids = std::env::var("DIAG_IDS").unwrap_or_else(|_| "fSd2-yg0JFA,5kf53YGy-aE".into());
+        let http = reqwest::blocking::Client::new();
+        for id in ids.split(',') {
+            let r = std::sync::Arc::new(StreamResolver::new(reqwest::blocking::Client::new(), None));
+            let vid = VideoId(id.into());
+            let fast = r.resolve_fast(&vid).unwrap();
+            let (r2, v2) = (std::sync::Arc::clone(&r), vid.clone());
+            let up = std::thread::spawn(move || r2.upgrade(&v2));
+            std::thread::sleep(Duration::from_millis(1500));
+            let t = Instant::now();
+            let again = r.resolve_fast(&vid).unwrap();
+            let st = http.get(&again.url).header("Range", "bytes=3000000-3001023").send().unwrap().status().as_u16();
+            eprintln!("{id} : re-résolution en {:?}, autre URL : {}, HTTP au-delà de 3 Mo : {st}", t.elapsed(), again.url != fast.url);
+            assert_eq!(st, 206);
+            up.join().unwrap();
         }
     }
 

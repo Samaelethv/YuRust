@@ -7293,7 +7293,7 @@ dependencies = [
 
 [[package]]
 name = "yurust"
-version = "0.9.5"
+version = "0.9.6"
 dependencies = [
  "anyhow",
  "crossbeam-channel",
