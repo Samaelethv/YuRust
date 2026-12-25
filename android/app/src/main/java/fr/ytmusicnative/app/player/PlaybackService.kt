@@ -6,10 +6,12 @@ import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.ForwardingPlayer
+import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.source.ShuffleOrder.DefaultShuffleOrder
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import fr.ytmusicnative.app.MainActivity
@@ -18,6 +20,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.Dispatchers
+import kotlin.random.Random
 
 /**
  * Service de lecture : ExoPlayer dans une `MediaSession` Media3. Media3 le passe en service de
@@ -91,9 +94,48 @@ class PlaybackService : MediaSessionService() {
 /**
  * Applique la règle des 3 s de [QueueRules.previousAction] à « précédent », d'où qu'il vienne
  * (notification, écran verrouillé, casque, interface).
+ *
+ * Un titre inséré ou déplacé juste après le courant (« Lire ensuite ») est aussi joué juste
+ * après lui en lecture aléatoire. L'ordre aléatoire est tenu à jour même quand ce mode est
+ * coupé : l'activer ensuite ne perd pas le titre.
  */
 @OptIn(UnstableApi::class)
-class QueueRulesPlayer(player: Player) : ForwardingPlayer(player) {
+class QueueRulesPlayer(private val exo: ExoPlayer) : ForwardingPlayer(exo) {
+    override fun addMediaItem(index: Int, mediaItem: MediaItem) = addMediaItems(index, listOf(mediaItem))
+
+    override fun addMediaItems(index: Int, mediaItems: List<MediaItem>) {
+        val current = currentMediaItemIndex
+        val order = shuffleOrder()
+        super.addMediaItems(index, mediaItems)
+        if (order.isNotEmpty() && mediaItems.isNotEmpty() && index == current + 1) {
+            applyShuffleOrder(QueueRules.shuffleOrderAfterInsert(order, current, mediaItems.size))
+        }
+    }
+
+    override fun moveMediaItem(currentIndex: Int, newIndex: Int) {
+        val current = currentMediaItemIndex
+        val order = shuffleOrder()
+        super.moveMediaItem(currentIndex, newIndex)
+        val valid = currentIndex in order.indices && newIndex in order.indices
+        if (valid && currentIndex != current && newIndex == QueueRules.indexAfterMove(current, currentIndex, newIndex) + 1) {
+            applyShuffleOrder(QueueRules.shuffleOrderAfterMoveNext(order, current, currentIndex, newIndex))
+        }
+    }
+
+    /** Index des titres dans l'ordre aléatoire actuel. */
+    private fun shuffleOrder(): List<Int> {
+        val timeline = exo.currentTimeline
+        if (timeline.isEmpty) return emptyList()
+        return generateSequence(timeline.getFirstWindowIndex(true)) { i ->
+            timeline.getNextWindowIndex(i, Player.REPEAT_MODE_OFF, true)
+        }.takeWhile { it != C.INDEX_UNSET }.toList()
+    }
+
+    private fun applyShuffleOrder(order: List<Int>) {
+        if (order.size != exo.mediaItemCount) return
+        exo.setShuffleOrder(DefaultShuffleOrder(order.toIntArray(), Random.nextLong()))
+    }
+
     override fun seekToPrevious() {
         if (shuffleModeEnabled) {
             super.seekToPrevious()

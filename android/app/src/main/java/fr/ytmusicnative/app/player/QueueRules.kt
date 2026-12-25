@@ -31,6 +31,27 @@ object QueueRules {
         if (currentIndex == null || currentIndex < 0 || size == 0) 0 else (currentIndex + 1).coerceAtMost(size)
 
     /**
+     * Ordre aléatoire (index des titres, dans l'ordre de lecture) après insertion de `count`
+     * titres « Lire ensuite » juste après `current` : ils y suivent aussi le titre courant,
+     * alors que Media3 les placerait au hasard.
+     */
+    fun shuffleOrderAfterInsert(order: List<Int>, current: Int, count: Int): List<Int> =
+        order.flatMap { i ->
+            when {
+                i == current -> listOf(i) + (1..count).map { current + it }
+                i > current -> listOf(i + count)
+                else -> listOf(i)
+            }
+        }
+
+    /** Ordre aléatoire après déplacement `from → to`, le titre déplacé étant joué juste après le courant. */
+    fun shuffleOrderAfterMoveNext(order: List<Int>, current: Int, from: Int, to: Int): List<Int> =
+        order.filter { it != from }.flatMap { i ->
+            val moved = indexAfterMove(i, from, to)
+            if (i == current) listOf(moved, to) else listOf(moved)
+        }
+
+    /**
      * Radio automatique : à lancer quand le titre courant est le dernier de la file (on la
      * prépare pendant qu'il joue, pour enchaîner sans blanc, même écran éteint).
      */

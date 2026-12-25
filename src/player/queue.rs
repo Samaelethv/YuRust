@@ -84,6 +84,9 @@ pub struct QueueLogic {
     repeat: RepeatMode,
     /// Lecture aléatoire : ordre d'origine (identifiants) pour le rétablir à la désactivation.
     shuffle_order: Option<Vec<String>>,
+    /// Nombre de titres « Lire ensuite » placés juste après le courant : l'aléatoire,
+    /// activé ou désactivé, ne les déplace pas.
+    next_up: usize,
 }
 
 impl QueueLogic {
@@ -125,7 +128,8 @@ impl QueueLogic {
 
     /// Active ou désactive la lecture aléatoire. Activée : les titres à venir sont mélangés
     /// (le titre courant ne bouge pas). Désactivée : les titres à venir reprennent l'ordre
-    /// d'origine (les titres ajoutés entre-temps restent à la fin).
+    /// d'origine (les titres ajoutés entre-temps restent à la fin). Dans les deux cas, les
+    /// titres « Lire ensuite » restent juste après le courant.
     pub fn set_shuffle(&mut self, on: bool) {
         if on == self.shuffle() {
             return;
@@ -134,7 +138,7 @@ impl QueueLogic {
             self.shuffle_order = Some(self.tracks.iter().map(|t| t.video_id.0.clone()).collect());
             self.shuffle_upcoming();
         } else if let Some(order) = self.shuffle_order.take() {
-            let start = self.index.map_or(0, |i| i + 1);
+            let start = self.index.map_or(0, |i| i + 1 + self.next_up);
             let pos = |t: &Track| order.iter().position(|id| *id == t.video_id.0).unwrap_or(usize::MAX);
             if start < self.tracks.len() {
                 self.tracks[start..].sort_by_key(pos);
@@ -143,7 +147,7 @@ impl QueueLogic {
     }
 
     fn shuffle_upcoming(&mut self) {
-        let start = self.index.map_or(0, |i| i + 1);
+        let start = self.index.map_or(0, |i| i + 1 + self.next_up);
         if start + 1 < self.tracks.len() {
             let rest = self.tracks.split_off(start);
             self.tracks.extend(crate::ui::util::shuffled(rest));
@@ -155,6 +159,7 @@ impl QueueLogic {
     /// choisi passe en tête et les autres sont mélangés derrière lui.
     pub fn play_queue(&mut self, tracks: Vec<Track>, start: usize) -> Option<usize> {
         self.tracks = tracks;
+        self.next_up = 0;
         self.index = if self.tracks.is_empty() {
             None
         } else {
@@ -194,6 +199,7 @@ impl QueueLogic {
             }
             Some(i) => {
                 self.tracks.insert(i + 1, track);
+                self.next_up += 1;
                 PlayNextOutcome::Inserted(i + 1)
             }
         }
@@ -208,6 +214,10 @@ impl QueueLogic {
             return RemoveOutcome::Invalid;
         }
         self.tracks.remove(index);
+        if index >= cur && index <= cur + self.next_up {
+            // Titre « Lire ensuite » retiré, ou devenu le courant.
+            self.next_up = self.next_up.saturating_sub(1);
+        }
         if index < cur {
             self.index = Some(cur - 1);
             RemoveOutcome::Removed
@@ -234,6 +244,7 @@ impl QueueLogic {
         let t = self.tracks.remove(from);
         self.tracks.insert(to, t);
         if let Some(cur) = self.index {
+            let was_next_up = from > cur && from <= cur + self.next_up;
             self.index = Some(if cur == from {
                 to
             } else if from < cur && to >= cur {
@@ -243,6 +254,15 @@ impl QueueLogic {
             } else {
                 cur
             });
+            if cur == from {
+                self.next_up = 0;
+            } else {
+                // Placé juste après le courant (ou parmi les « Lire ensuite ») : il en fait partie.
+                let new_cur = self.index.unwrap_or(cur);
+                let others = self.next_up - usize::from(was_next_up);
+                let joins = to > new_cur && to <= new_cur + others.max(1);
+                self.next_up = others + usize::from(joins);
+            }
         }
         true
     }
@@ -252,6 +272,7 @@ impl QueueLogic {
         let Some(cur) = self.index else { return 0 };
         let n = self.tracks.len() - (cur + 1);
         self.tracks.truncate(cur + 1);
+        self.next_up = 0;
         n
     }
 
@@ -261,9 +282,11 @@ impl QueueLogic {
         let next = self.index? + 1;
         if next < self.tracks.len() {
             self.index = Some(next);
+            self.next_up = self.next_up.saturating_sub(1);
             Some(next)
         } else if self.repeat == RepeatMode::All {
             self.index = Some(0);
+            self.next_up = 0;
             Some(0)
         } else {
             None
@@ -278,6 +301,9 @@ impl QueueLogic {
             Some(i) if position_secs > RESTART_THRESHOLD_SECS || i == 0 => PreviousAction::Restart,
             Some(i) => {
                 self.index = Some(i - 1);
+                if self.next_up > 0 {
+                    self.next_up += 1; // le titre quitté reste devant eux
+                }
                 PreviousAction::Track(i - 1)
             }
         }
@@ -331,6 +357,46 @@ mod tests {
         let mut want: Vec<String> = (0..30).map(|i| format!("t{i}")).collect();
         want.push("new".into());
         assert_eq!(ids, want);
+    }
+
+    fn upcoming(q: &QueueLogic, n: usize) -> Vec<String> {
+        let i = q.index().unwrap();
+        q.tracks()[i + 1..i + 1 + n].iter().map(|t| t.video_id.0.clone()).collect()
+    }
+
+    #[test]
+    fn play_next_survives_shuffle_on_and_off() {
+        let mut queue = q(40, 4);
+        queue.play_next(t("a"));
+        queue.set_shuffle(true);
+        assert_eq!(upcoming(&queue, 1), ["a"], "aléatoire activé après « Lire ensuite »");
+        queue.play_next(t("b"));
+        assert_eq!(upcoming(&queue, 2), ["b", "a"], "« Lire ensuite » pendant l'aléatoire");
+        queue.set_shuffle(false);
+        assert_eq!(upcoming(&queue, 3), ["b", "a", "t5"], "aléatoire désactivé");
+        queue.next();
+        queue.set_shuffle(true);
+        assert_eq!((cur(&queue), upcoming(&queue, 1)), ("b", vec!["a".to_string()]));
+        queue.next();
+        assert_eq!((cur(&queue), queue.next_up), ("a", 0));
+    }
+
+    #[test]
+    fn next_up_follows_remove_and_move() {
+        let mut queue = q(20, 3);
+        queue.play_next(t("a"));
+        queue.play_next(t("b"));
+        queue.remove(4); // « b »
+        assert_eq!((queue.next_up, upcoming(&queue, 1)), (1, vec!["a".to_string()]));
+        queue.move_track(10, 4); // « Placer juste après le titre en cours »
+        assert_eq!(queue.next_up, 2);
+        queue.move_track(4, 15);
+        assert_eq!(queue.next_up, 1);
+        queue.move_track(0, 3); // titre passé placé juste après le courant (qui recule)
+        assert_eq!((cur(&queue), queue.next_up), ("t3", 2));
+        assert_eq!(upcoming(&queue, 2), ["t0", "a"]);
+        queue.clear_upcoming();
+        assert_eq!(queue.next_up, 0);
     }
 
     #[test]

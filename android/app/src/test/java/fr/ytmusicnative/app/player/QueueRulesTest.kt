@@ -40,6 +40,29 @@ class QueueRulesTest {
     // ------------------------------------------------------------ file d'attente
 
     @Test
+    fun playNextFollowsCurrentInShuffleOrder() {
+        // File a b c d (courant : b), ordre aléatoire d b a c ; on insère x puis y après b.
+        val order = QueueRules.shuffleOrderAfterInsert(listOf(3, 1, 0, 2), current = 1, count = 2)
+        // File a b x y c d : d b x y a c.
+        assertEquals(listOf(5, 1, 2, 3, 0, 4), order)
+    }
+
+    @Test
+    fun moveAfterCurrentFollowsItInShuffleOrder() {
+        for (from in 0..4) for (current in 0..4) {
+            if (from == current) continue
+            val ids = listOf("a", "b", "c", "d", "e")
+            val order = listOf(3, 1, 4, 0, 2)
+            val to = if (from > current) current + 1 else current
+            val queue = ids.toMutableList().apply { add(to, removeAt(from)) }
+            val played = QueueRules.shuffleOrderAfterMoveNext(order, current, from, to).map { queue[it] }
+            assertEquals(ids.toSet(), played.toSet())
+            assertEquals(5, played.size)
+            assertEquals(ids[from], played[played.indexOf(ids[current]) + 1])
+        }
+    }
+
+    @Test
     fun clampStartBoundsToQueue() {
         assertNull(QueueRules.clampStart(0, 0))
         assertEquals(1, QueueRules.clampStart(1, 3))
